@@ -1,0 +1,5 @@
+{
+  "name": "claude-forest-theme",
+  "owner": { "name": "Z-Alec" },
+  "plugins": [{ "name": "forest-green", "source": "./" }]
+}
