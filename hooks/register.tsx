@@ -1,7 +1,8 @@
-import type { Register, ThemeSetArgs } from 'claude-code'
+import type { EngineInterface, Register, ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
+import { localHour, parseUtcOffsetMinutes, schemeForHour, type Scheme } from './clock.js'
 
 const { theme, problems } = makeColors({
   label: 'Sunlit forest',
@@ -39,15 +40,15 @@ const LOOK: ThemeSetArgs = {
   backdrop: { scene: 'sunlit-forest', glass: { blur: 14, opacity: 0.5 } },
 }
 
-const DAY_STARTS_AT_HOUR = 6
-const NIGHT_STARTS_AT_HOUR = 18
 const MINUTE_MS = 60_000
 
-type Scheme = 'light' | 'dark'
-
-const schemeAt = (epochMs: number): Scheme => {
-  const hour = new Date(epochMs).getHours()
-  return hour >= DAY_STARTS_AT_HOUR && hour < NIGHT_STARTS_AT_HOUR ? 'light' : 'dark'
+const hostUtcOffsetMinutes = async ($: EngineInterface): Promise<number | undefined> => {
+  try {
+    const { exitCode, stdout } = await $.process.run(['date', '+%z'], { timeoutMs: 5_000 })
+    return exitCode === 0 ? parseUtcOffsetMinutes(stdout) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export const register: Register = on => {
@@ -61,7 +62,9 @@ export const register: Register = on => {
     }
 
     const followClock = async () => {
-      const scheme = schemeAt(await $.clock.now())
+      const now = await $.clock.now()
+      const offset = await hostUtcOffsetMinutes($)
+      const scheme = schemeForHour(offset === undefined ? new Date(now).getHours() : localHour(now, offset))
 
       if (scheme !== shownScheme) {
         shownScheme = scheme
